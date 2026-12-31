@@ -1,0 +1,27 @@
+.new-year{
+ position:fixed;
+ inset:0;
+ width:100%;
+ max-width:none;
+ height:100%;
+ max-height:none;
+ border-radius:0;
+ padding:0;
+ background:radial-gradient(ellipse at 50% 55%,#203868ed,#090f28f7);
+ color:#fff;
+ text-align:center;
+ cursor:pointer;
+ overflow:hidden;
+}
+.new-year[open]{display:grid;place-items:center}
+.new-year canvas{position:absolute;inset:0;width:100%;height:100%}
+.new-year section{
+ position:relative;
+ max-width: min(90vw, 560px);
+ padding:24px 16px;
+ text-shadow:0 2px 12px #001530;
+}
+.new-year h2{display:block;font-size:clamp(30px,6vw,52px);color:#ffe6a3;margin:0 0 8px}
+.new-year p{color:white;font-size:clamp(16px,3vw,21px);line-height:1.65;margin:0}
+.new-year p+p{margin-top:1.65em}
+.new-year button{position:absolute;top:16px;right:16px;color:white;background:#ffffff18;font-size:24px;width:40px;height:40px;border-radius:50%}

@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const paths={
+ sprout:'M12 21v-7C12 6 17 3 22 3c0 7-4 11-10 11Zm0 2C12 9 8 7 2 7c0 6 4 9 10 9Z',
  dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  book:'M5 4h14v16H5a2 2 0 01-2-2V6a2 2 0 012-2M3 17q0-2 2-2h14M8 8h6',
  chart:'M4 19v-6M10 19V5M16 19V9M22 19V3',
@@ -31,7 +32,9 @@ const weekday=d=>'日一二三四五六'[new Date(d).getUTCDay()]
 const title=(s,i)=>`<h2>${icon(i,21)}${s}</h2>`
 let today=todayHK(),names=[],me=0,snapshot
 let page=0,period=0,sample=false,records=[],filterMember='',filterLevel='',query='',statsMember='',busy=false
+let heatMember=null,rankMetric='week'
 const modal=$('dialog')
+modal.addEventListener('cancel',event=>{event.preventDefault();dismissDialog()})
 let timer
 function notify(msg){
  $('#toast').textContent=msg
@@ -64,10 +67,12 @@ function apply(data){
  names=sample?['Pixel','Mochi','Nova']:data.members
  me=sample?0:data.identity
  records=sample?demo():data.rows.filter(r=>r.day>=startDay&&r.day<=today)
+ refreshGarden(data)
 }
 function reset(){filterMember=filterLevel=query=statsMember='';period=0}
 function toggleExample(){
  sample=!sample
+ heatMember=null
  reset()
  render()
 }
@@ -93,7 +98,7 @@ function render(){
  const banner=sample?'<aside class="example">示例看板 · 仅供查看，退出后回到自己的记录</aside>':online?'':'<aside>本机模式 · 打卡记录仅保存在当前浏览器</aside>'
  const action=sample?'<button class="primary" data-return>退出示例</button>':`<button class="primary" data-add="">${icon('plus',21)}打卡</button>`
  $('#main').innerHTML=`${banner}<div class="heading"><div><h1>${heading}</h1><div class="sub">${sub}</div></div>${action}</div>`+
- (page===0?overview():page===1?historyView():stats())
+ [overview,historyView,stats][page]()
 }
 function overview(){
  const firstWeek=sample?-2:-Math.floor((challengeDay()-1)/7)
@@ -102,9 +107,9 @@ function overview(){
  const colHeads=days.map(d=>`<div class="day ${d===today?'today':''} ${d>today?'future':''}"><small>${d===today?'今天':'周'+weekday(d)}</small><b>${+d.slice(-2)}</b></div>`).join('')
  const rows=names.map((name,i)=>{
   const mine=records.filter(r=>r.member===i)
-  return `<div class="person"><button data-filter="${i}">${avatar(i,41)}<strong>${esc(name)}</strong>${i===me&&!sample&&online?'<em>我</em>':''}</button></div>`+days.map(d=>{
+  return `<div class="person"><button data-filter="${i}" title="${esc(name)}" aria-label="查看 ${esc(name)} 的刷题记录">${avatar(i,41)}<strong>${esc(name)}</strong>${i===me&&!sample&&online?'<em>我</em>':''}</button></div>`+days.map(d=>{
    const count=mine.filter(r=>r.day===d).length
-   const canAdd=!sample&&i===me&&d<=today
+   const canAdd=!sample&&i===me&&d===today
    const action=count?`data-cell="${i}|${d}"`:canAdd?`data-add="${d}"`:'disabled'
    const status=count?count+' 题':d>today?'尚未开始':canAdd?'点击打卡':'未打卡'
    return `<div class="square"><button ${action} class="daybox ${count?'done':''} ${d===today?'now':''} ${d>today?'future':''}" title="${esc(name)} · ${d} · ${status}">${count?icon('check',21):canAdd?icon('plus',17):'–'}</button></div>`
@@ -117,9 +122,11 @@ function overview(){
  return `<div class="grid">
  <section class="card week ${names.length>3?'many':''}"><div class="cardhead">${title(heading,'cal')}${navigation}</div>
  <div class="matrix"><div class="memberlabel">成员</div>${colHeads}${rows}${hint}</div>${names.length?'':'<div class="first">还没有打卡记录，登录后开启第一天。</div>'}</section>
- ${streak()}
- <section class="card feed"><div class="cardhead">${title('最近动态','pulse')}<button class="all" data-page="1">全部记录 ${icon('arrow',15)}</button></div>${list(records.slice(0,6))}</section>
+ ${plantCard()}
+ ${heatmap()}
+ ${leaderboard()}
  <section class="card distribution"><div class="cardhead">${title('难度分布','pie')}<span class="dim">${status}</span></div>${donut(records)}</section>
+ <section class="card feed"><div class="cardhead">${title('最近动态','pulse')}<button class="all" data-page="1">全部记录 ${icon('arrow',15)}</button></div>${list(records.slice(0,6))}</section>
  </div>`
 }
 function runs(i){
@@ -185,9 +192,11 @@ function openDialog(heading,body){
 function edit(day,row){
  if(guest)return login()
  if(sample)return
- const r=row||{number:'',title:'',day:day||today,member:me,tags:'',note:'',minutes:'',difficulty:'easy'}
+ const currentDay=todayHK()
+ if(!row&&day&&day!==currentDay)return notify('只能打卡香港时间的今天。')
+ const r=row||{number:'',title:'',day:currentDay,member:me,tags:'',note:'',minutes:'',difficulty:'easy'}
  openDialog(row?'编辑打卡':'记录打卡',`<form>
- <div class="formrow"><div class="who">${avatar(r.member)}${names[r.member]}</div><input aria-label="日期" required type="date" name="day" min="${startDay}" max="${today}" value="${r.day}"></div>
+ <div class="formrow"><div class="who">${avatar(r.member)}${names[r.member]}</div><span class="fixed-day">${r.day} · 香港时间</span></div>
  ${online?'<p class="hint">提交后，题解、用时和 GitHub 用户名将公开可见。</p>':''}
  <div class="formrow"><label>题号<input name="number" placeholder="1" type="number" min="1" max="999999" value="${r.number}" required></label><label>题目名称<input required name="title" maxlength="120" placeholder="两数之和" value="${esc(r.title)}"></label></div>
  <div class="formrow"><label>难度<select name="difficulty">${options(levels,r.difficulty)}</select></label><label>用时（分钟）<input name="minutes" type="number" min="0" max="1440" placeholder="选填" value="${r.minutes||''}"></label></div>
@@ -207,13 +216,14 @@ function edit(day,row){
  form.onsubmit=e=>{
  e.preventDefault()
  const obj=Object.fromEntries(new FormData(form))
- save({...obj,number:+obj.number,minutes:+obj.minutes,member:r.member,id:r.id,revision:r.revision},row?'记录已更新':'打卡成功')
+ save({...obj,day:r.day,number:+obj.number,minutes:+obj.minutes,member:r.member,id:r.id,revision:r.revision},row?'记录已更新':'打卡成功')
  }
 }
 async function save(item,message){
  if(busy)return
  busy=true
  try{
+ const previous=garden.mine
  const data=await request(item)
  today=todayHK()
  apply(data)
@@ -221,6 +231,17 @@ async function save(item,message){
  modal.close()
  render()
  notify(online?message:message+' · 已保存到此浏览器')
+ if(!item.id&&!item.delete){
+  const current=garden.mine
+  if(current&&!previous?.matured_on&&current.matured_on){
+   playGardenEffect('bloom')
+   notify('植物成熟了！点击植物即可收藏。')
+  }else if(current?.water===1){
+   playGardenEffect('watering')
+   notify('打卡成功 · '+statusText(current))
+  }
+  if(!celebrateNewYear(item.day,data))promptGardener()
+ }
  }catch(e){if($('.error'))$('.error').textContent=e.message;else notify(e.message)}
  finally{busy=false}
 }
@@ -264,14 +285,20 @@ document.addEventListener('click',async e=>{
  if(btn.id==='sample'||'return' in d)toggleExample()
  if('filter' in d){modal.close();page=1;reset();filterMember=d.filter;render()}
  if('shift' in d){period+=+d.shift;render()}
+ if('metric' in d){rankMetric=d.metric;renderLeaderboard()}
+ if('scope' in d){heatMember=d.scope==='team'?'':String(me>=0?me:0);renderHeatmap()}
+ if('heatDay' in d){
+ const items=records.filter(r=>r.day===d.heatDay&&(heatMember===''||r.member===+heatMember))
+ openDialog(d.heatDay+' · '+items.length+' 题',list(items))
+ }
  if('add' in d)edit(d.add)
  if('cell' in d){
  const [m,date]=d.cell.split('|')
  const items=records.filter(r=>r.day===date&&r.member===+m)
- openDialog(names[m]+' · '+date,list(items)+(!sample&&+m===me?`<div class="actions"><button data-add="${date}" class="primary">再记一题</button></div>`:''))
+ openDialog(names[m]+' · '+date,list(items)+(!sample&&+m===me&&date===todayHK()?`<div class="actions"><button data-add="${date}" class="primary">再记一题</button></div>`:''))
  }
  if('id' in d)detail(records.find(r=>r.id===+d.id))
- if('dismiss' in d)modal.close()
+ if('dismiss' in d)dismissDialog()
  if(btn.id==='export')download(filtered())
  if(btn.id==='retry')location.reload()
 })
@@ -282,31 +309,36 @@ document.addEventListener('change',e=>{
  if(e.target.id==='by'){filterMember=e.target.value;$('#results').innerHTML=list(filtered())}
  if(e.target.id==='level'){filterLevel=e.target.value;$('#results').innerHTML=list(filtered())}
  if(e.target.id==='statby'){statsMember=e.target.value;render()}
+ if(e.target.id==='heat-by'){heatMember=e.target.value;renderHeatmap()}
 })
 async function boot(){
  try{
  await authenticate()
  apply(await request())
  render()
+ promptGardener()
  }catch(e){$('#main').innerHTML=`<section class="card"><p>${esc(e.message)}</p><button class="primary" id="retry">重新连接</button></section>`;return}
+ let night=gardenIsNight()
  function checkDay(){
-  if(today===todayHK())return
+  const nowNight=gardenIsNight()
+  if(today===todayHK()&&night===nowNight)return
+  night=nowNight
   today=todayHK()
   period=0
   render()
-  const input=$('dialog input[name=day]')
-  if(input)input.max=today
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()})
  setInterval(async()=>{
  checkDay()
  if(document.hidden||modal.open||busy||$('#q')===document.activeElement)return
  try{
+ const beforeSync=snapshot
  const data=await request()
- if(modal.open||busy)return
+ if(modal.open||busy||snapshot!==beforeSync)return
  if(today!==todayHK()||JSON.stringify(snapshot)!==JSON.stringify(data)){
  today=todayHK();apply(data)
  render()
+ promptGardener()
  }
  }catch{notify('暂时无法同步，请检查服务连接')}
  },30000)

@@ -1,0 +1,129 @@
+/* Keep the garden on the same card grid as the seven-day calendar. */
+.bar{gap:5%}
+nav{gap:26px}
+.plot{padding:0;overflow:hidden;position:relative;display:flex;flex-direction:column;height:354px}
+.plot-heading,.garden-streak,.plot-info.vacant,.plot-title,.growth-line,.plant-details{
+ display:flex;align-items:center;justify-content:space-between;gap:10px
+}
+.plot-heading{padding:17px 21px;font-weight:700;font-size:17px}
+.plot-heading button{margin-left:auto;font-size:13px;color:#496b36}
+.garden-streak{font-size:13px;color:#775328;font-weight:600;gap:6px}
+.garden-streak svg{width:15px;height:19px}
+.plot-art{position:relative;isolation:isolate;display:flex;justify-content:center;align-items:end}
+.plot-art{flex:1;min-height:0}
+.meadow,.land{position:absolute;inset:0;overflow:hidden;z-index:-1}
+.meadow{background:linear-gradient(#92d7f5,#ffefbc 73%);isolation:isolate}
+.land{background:url(meadow.svg) center bottom/100% 100% no-repeat;z-index:1}
+.meadow.night{background:linear-gradient(#383e83 0%,#8e88c9 42%,#ffb898 77%)}
+.night .land{filter:hue-rotate(48deg) brightness(.75) saturate(.82)}
+.orb,.cloud,.petals,.butterfly,.rainbow{position:absolute;display:block}
+.orb{background:#fff6b4;border-radius:50%;height:19%;aspect-ratio:1;right:15%;top:13%;box-shadow:0 0 0 6px #fffde344,0 0 35px #ffe67e}
+.night .orb{background:transparent;box-shadow:inset 9px -5px #fff6c9;transform:rotate(-17deg)}
+.sunny .orb{filter:drop-shadow(0 0 8px #fff9ac);box-shadow:0 0 0 6px #fffcbe4d,0 0 0 13px #fffcbe30,0 0 36px #ffe67e}
+.night.sunny .orb{background:#fffbd6}
+.cloud{width:21%;height:13%;background:#ffffedcf;clip-path:polygon(0 100%,0 69%,14% 69%,14% 44%,29% 44%,29% 15%,42% 15%,42% 0,67% 0,67% 27%,78% 27%,78% 50%,92% 50%,92% 74%,100% 74%,100% 100%)}
+.cloud-left{left:6%;top:20%}
+.cloud-right{right:5%;top:32%;width:13%;height:9%}
+.night .cloud{opacity:.27}
+.night:after{content:"";position:absolute;left:6%;top:11%;width:3px;height:3px;background:#fff6c8;box-shadow:28px 8px #fff,73px 30px #fff7d3,95px -8px #ffe1a8,168px 12px #fff5d8,204px -5px #fff,224px 36px #ffe9cd,315px 5px #fff,426px 35px #fff,480px -5px #ffe8b7,640px 22px #fff}
+.petals{z-index:2;top:10%;left:7%;width:5px;height:4px;background:#ffd4e4;box-shadow:26px 49px #ffb4cb,69px -6px #fff9ce,80px 91px #ffe1ed,128px 43px #ffb9d2,196px 23px #fff5c9,233px 94px #ff8ab8,263px 71px #ffccdd,292px 16px #ffd8da;animation:drift 6s ease-in-out infinite alternate}
+.butterfly{z-index:2;top:29%;left:70%;width:5px;height:5px;background:#412e42;box-shadow:-5px -5px #f6922b,-10px -5px #ffca66,-5px 0 #ffb44e,5px -5px #f6922b,10px -5px #ffca66,5px 0 #ffb44e,-5px 5px #fc7e3d,5px 5px #fc7e3d;animation:fly 3s ease-in-out infinite alternate}
+.rainbow{left:50%;top:8%;width:min(95%,465px);aspect-ratio:1;border-radius:50%;transform:translateX(-50%);box-shadow:inset 0 0 0 9px #f68d90,inset 0 0 0 18px #ffc785,inset 0 0 0 27px #ffef97,inset 0 0 0 36px #98e594,inset 0 0 0 45px #8ecdf4,inset 0 0 0 54px #c8b3ef;opacity:.86}
+.plant-art{display:block;width:100%;height:100%;overflow:visible}
+.pot-row{display:flex;width:100%;height:100%;align-items:end;overflow-x:auto;scrollbar-width:thin;padding:8px 7px 12px}
+.pot-slot{flex:0 0 33.333%;min-width:0;height:100%;display:flex;align-items:center;justify-content:end;flex-direction:column;gap:3px}
+.pot-slot .plant-touch{width:94%;max-width:126px;height:74%;min-height:0}
+.pot-slot:nth-child(2) .plant-touch{height:91%;width:108%;max-width:152px}
+.pot-slot .plant-art{overflow:visible}
+.pot-name{max-width:96%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:19px;font-weight:600;background:#fffef0ed;color:#345236;border-radius:10px;padding:0 8px;flex-shrink:0}
+.mine .pot-name{background:#254c35;color:white}
+.empty-pot{display:grid;place-items:center;flex:0 0 44px;width:44px;border-radius:50%;background:#fffde3bf;color:#587446;margin-bottom:14px}
+.pot-slot .plant-touch .crown{animation:none}
+@media(hover:hover){
+ .pot-slot .plant-touch:hover .touch-motion{animation:plant-nod .65s ease-out}
+}
+@keyframes plant-nod{0%,100%{transform:rotate(0)}32%{transform:rotate(-7deg)}65%{transform:rotate(5deg)}}
+.plant-touch{position:relative;cursor:pointer;border-radius:20px}
+.plant-touch .crown{transform-origin:40px 60px;animation:sway 4.8s ease-in-out infinite alternate}
+.plant-art .crown{transform-origin:40px 60px}
+.plant-touch .plant-art:not(.stress-0) .crown{animation:none}
+.plant-touch .touch-motion,.plant-touch .leaflets{transform-origin:40px 60px}
+.plant-touch .leaflets{transform-origin:0 0}
+.touched .plant-art:not(.mimosa) .touch-motion{animation:bounce .85s ease-out}
+.touched .mimosa .leaflets{animation:shy 1.55s ease-in-out}
+.plot-info{padding:13px 21px 17px}
+.plot-info.vacant{min-height:84px;font-size:13px;color:#52634b}
+.vacant .outline,.vacant .primary{padding:9px 12px;font-size:13px;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.plot-title strong,.harvest strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plot-title strong{font-size:16px}
+.plot-title span{flex-shrink:0;font-size:12px;font-weight:600;color:#44712c;background:#edf7e5;border-radius:6px;padding:3px 8px}
+.growth-line{margin:6px 0}
+.growth-line strong{font-size:12px;white-space:nowrap}
+.growth-line progress{appearance:none;border:0;flex:1;width:100%;height:8px;background:#edf1e8;border-radius:5px;overflow:hidden}
+.growth-line progress::-webkit-progress-bar{background:#edf1e8}
+.growth-line progress::-webkit-progress-value{background:#83c84e;border-radius:5px}
+.growth-line progress::-moz-progress-bar{background:#83c84e;border-radius:5px}
+.plant-status{color:#51684b;font-size:13px}
+.thirsty{color:#a94a1a}
+.plant-label{position:absolute;top:5%;left:50%;transform:translateX(-50%);padding:2px 7px;background:#fff1c8;color:#854212;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap}
+.plant-label.dead{background:#f5dfd9;color:#842b24}
+.plant-status:has(button){display:flex;align-items:center;justify-content:space-between}
+.plant-status .outline{padding:4px 10px;font-size:13px}
+.harvest{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;border-radius:12px;background:#f7f8f5}
+.harvests{display:flex;flex-wrap:wrap;gap:14px;margin-top:20px}
+.harvest{width:146px;padding:12px}
+.harvest strong{max-width:100%}
+.harvest .plant-art,.plant-details .plant-art{height:125px}
+.plant-details{justify-content:start;overflow-wrap:anywhere}
+.plant-details .plant-art{width:115px;flex:none}
+.plant-details p{margin:8px 0}
+.rules p{margin:12px 0}
+.seed-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.seed{position:relative;text-align:center;cursor:pointer;padding:10px 2px;border:2px solid transparent;border-radius:13px;background:#f5f6f2}
+.seed:has(input:checked){background:var(--tint);border-color:#324f2b}
+.seed:has(input:focus-visible){outline:2px solid #6bb243;outline-offset:2px}
+.seed input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seed-kernel{display:block;margin:9px auto 12px;width:21px;height:28px;transform:rotate(30deg);background:#bc8050;border:2px solid #71492b;border-radius:72% 22% 75% 35%;box-shadow:inset 4px 0 #efb977}
+.seed:nth-child(2) .seed-kernel{background:#dfae62;border-radius:60%;width:18px;height:21px;margin-top:16px}
+.seed:nth-child(3) .seed-kernel{background:#87634a;border-radius:50%;width:22px;height:22px;margin-top:15px}
+.seed:nth-child(4) .seed-kernel{background:#49392a;width:12px;transform:rotate(22deg)}
+.seed:nth-child(5) .seed-kernel{background:#484237;border-radius:50%;width:16px;height:21px;margin-top:16px}
+.seed span{font-weight:600;font-size:13px}
+#seeds[aria-busy="true"]{opacity:.6;pointer-events:none}
+.bloom .plant-art{animation:bounce 1.5s ease}
+.watering .sprinkle{position:absolute;top:0;left:30%;width:5px;height:9px;border-radius:50%;background:#75d7ff;box-shadow:12px -19px #a4e6ff,36px 2px #3f9be1,47px -22px #7acdec,62px -10px #4cb3f3;animation:water .65s ease-in 3 both}
+@keyframes water{0%{transform:translateY(12px);opacity:0}15%,75%{opacity:1}100%{transform:translateY(100px);opacity:0}}
+@keyframes sway{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+@keyframes shy{0%,100%{transform:scaleY(1)}20%,65%{transform:scaleY(.13)}}
+@keyframes bounce{0%,100%{transform:scale(1)}25%{transform:scale(.96,.8)}50%{transform:scale(1.08,1.07)}70%{transform:scale(.98)}}
+@keyframes drift{to{transform:translate(16px,42px)}}
+@keyframes fly{to{transform:translate(18px,-12px) rotate(15deg) scaleX(.55)}}
+@media(max-width:1100px){
+ .bar{gap:3%}nav{gap:15px}
+ .plot{height:318px}
+ .plot-info{padding:10px 16px 12px}.plot-heading{padding:14px 16px}
+}
+@media(max-width:890px){
+ .plot{height:312px}
+ .bar{column-gap:0}
+}
+@media(max-width:600px){
+ nav{gap:4px}nav button{font-size:12px;gap:4px}nav svg{width:15px}
+ .plant-details{font-size:13px}
+ .plant-details .plant-touch{flex:none;width:80px}
+ .plant-details .plant-art{height:100px}
+ .plot{height:314px}.plot-heading{font-size:16px}
+ .seed-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .seed-grid .seed{grid-column:span 2}
+ .seed-grid .seed:nth-child(4){grid-column:2/span 2}
+ .seed{padding:6px 1px}
+ .harvest{width:calc(50% - 7px)}
+ .actions{flex-wrap:wrap}
+ #toast{width:max-content;max-width:90%;text-align:center;font-size:13px}
+}
+@media(max-width:370px){nav button svg{display:none}.plot-info.vacant{font-size:12px}.plot-heading{padding:12px}}
+@media(prefers-reduced-motion:reduce){
+ .plot *,dialog *{animation:none!important}
+ .touched .mimosa .leaflets{transform:scaleY(.13)}
+ .watering .sprinkle{display:none}
+}
