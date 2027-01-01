@@ -2,7 +2,7 @@
 
 A LeetCode journal with a seven-day calendar, a yearly activity heatmap, topic-based problem lists with member notes, day/night themes with interactive night snowfall, difficulty statistics and Markdown export.
 
-[Visit CodeCrew](https://xinyudg.github.io/CodeCrew/)
+[Visit CodeCrew](https://xinyudg.github.io/CodeCrew/) · [中文更新日志](CHANGELOG.md)
 
 ## Check-ins
 Day 1 is December 29, 2026 in Hong Kong. Each seven-day period starts on the anniversary of that weekday. A study day counts toward a streak after at least one problem is saved. The sample board is read-only and opens only on request.
