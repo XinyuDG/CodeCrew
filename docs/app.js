@@ -15,7 +15,9 @@ const paths={
  search:'M17 10a7 7 0 11-14 0 7 7 0 0114 0M15 15l6 6',
  download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
  pie:'M10 3a9 9 0 1011 11H10zM14 2v8h8q-1-7-8-8',
- edit:'m4 15 12-12 5 5-12 12-6 1zM13 6l5 5'
+ edit:'m4 15 12-12 5 5-12 12-6 1zM13 6l5 5',
+ sun:'M12 8a4 4 0 100 8 4 4 0 000-8M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
+ moon:'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'
 }
 const icon=(s,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s=='check'?3:1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[s]}"/></svg>`
 const avatars=[
@@ -29,9 +31,10 @@ const todayHK=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hong_Kong'}).f
 const offset=(day,n)=>new Date(Date.parse(day)+86400000*n).toISOString().slice(0,10)
 const dateText=d=>d.slice(5).replace('-','/')
 const weekday=d=>'日一二三四五六'[new Date(d).getUTCDay()]
+const monthDay=d=>`${+d.slice(5,7)}月${+d.slice(8,10)}日`
 const title=(s,i)=>`<h2>${icon(i,21)}${s}</h2>`
 let today=todayHK(),names=[],me=0,snapshot
-let page=0,period=0,sample=false,records=[],filterMember='',filterLevel='',query='',statsMember='',busy=false
+let page=0,period=0,sample=false,records=[],filterMember='',filterLevel='',query='',statsMember='',problemTag='',busy=false,authReady=false
 let heatMember=null,rankMetric='week'
 const modal=$('dialog')
 modal.addEventListener('cancel',event=>{event.preventDefault();dismissDialog()})
@@ -69,7 +72,7 @@ function apply(data){
  records=sample?demo():data.rows.filter(r=>r.day>=startDay&&r.day<=today)
  refreshGarden(data)
 }
-function reset(){filterMember=filterLevel=query=statsMember='';period=0}
+function reset(){filterMember=filterLevel=query=statsMember=problemTag='';period=0}
 function toggleExample(){
  sample=!sample
  heatMember=null
@@ -80,12 +83,16 @@ function challengeDay(){
  return Math.floor((Date.parse(today)-Date.parse(startDay))/86400000)+1
 }
 function render(){
+ if(!snapshot)return
  apply(snapshot)
  $('nav').innerHTML=labels.map((n,i)=>`<button class="${page===i?'active':''}" data-page="${i}">${icon(['dashboard','book','chart'][i])}${n}</button>`).join('')
  $('#sample').textContent=sample?'退出示例':'查看示例'
  $('#sample').setAttribute('aria-pressed',String(sample))
- $('#user').innerHTML=guest?'GitHub 登录':avatar(me,36)
- $('#user').setAttribute('aria-label',guest?'GitHub 登录':online?'我的账号':'本机存储')
+ const anonymous=guest||me<0
+ const pending=online&&!authReady
+ $('#user').disabled=pending
+ $('#user').innerHTML=pending?'<span class="sk sk-user"></span>':anonymous?'GitHub 登录':avatar(me,36)
+ $('#user').setAttribute('aria-label',pending?'正在同步账号':anonymous?'GitHub 登录':online?'我的账号':'本机存储')
  $('#team').innerHTML=icon('people',21)
  const hour=(new Date().getUTCHours()+8)%24
  const greeting=hour<6?'夜深了':hour<12?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
@@ -96,9 +103,49 @@ function render(){
  const count=online||sample?`今日已打卡 <b>${done} / ${names.length}</b> 人`:(done?'今日已打卡':'今日待打卡')
  const sub=page===1?`共记录 ${records.length} 次解题`:page===2?'刷题节奏与难度分布':`${dateLabel}<span class="sep"></span>${count}`
  const banner=sample?'<aside class="example">示例看板 · 仅供查看，退出后回到自己的记录</aside>':online?'':'<aside>本机模式 · 打卡记录仅保存在当前浏览器</aside>'
- const action=sample?'<button class="primary" data-return>退出示例</button>':`<button class="primary" data-add="">${icon('plus',21)}打卡</button>`
+ const action=sample?'<button class="primary" data-return>退出示例</button>':`<button class="primary" data-add="" ${pending?'disabled':''}>${icon('plus',21)}打卡</button>`
  $('#main').innerHTML=`${banner}<div class="heading"><div><h1>${heading}</h1><div class="sub">${sub}</div></div>${action}</div>`+
- [overview,historyView,stats][page]()
+ (page===0?overview():page===1?historyView():stats())
+ scrollHeatmap()
+}
+function scrollHeatmap(){
+ const sc=$('.hm-scroll')
+ if(sc)sc.scrollLeft=sc.scrollWidth
+}
+function renderHeatmap(){
+ $('.heat').outerHTML=heatmap()
+ scrollHeatmap()
+ const control=$('#heat-by')||$('[data-scope="team"]')
+ control.focus({preventScroll:true})
+}
+function renderShell(){
+ $('nav').innerHTML=labels.map((n,i)=>`<button class="${page===i?'active':''}" data-page="${i}">${icon(['dashboard','book','chart'][i])}${n}</button>`).join('')
+ $('#sample').textContent='查看示例'
+ $('#sample').setAttribute('aria-pressed','false')
+ $('#user').innerHTML='<span class="sk sk-user"></span>'
+ $('#user').setAttribute('aria-label','正在加载账号')
+ $('#team').innerHTML=icon('people',21)
+ const hour=(new Date().getUTCHours()+8)%24
+ const greeting=hour<6?'夜深了':hour<12?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
+ const dateLabel=`${today.slice(0,4)} 年 ${+today.slice(5,7)} 月 ${+today.slice(-2)} 日　星期${weekday(today)}`
+ const feedRow='<div class="sk-feedrow"><span class="sk sk-av"></span><span class="sk sk-bar"></span><span class="sk sk-pill-sm"></span><span class="sk sk-short"></span></div>'
+ const legendRow='<div class="sk-legendrow"><span class="sk sk-dot"></span><span class="sk sk-bar"></span><span class="sk sk-short"></span></div>'
+ $('#main').innerHTML=`${online?'':'<aside>本机模式 · 打卡记录仅保存在当前浏览器</aside>'}
+ <div class="heading"><div><h1>${greeting}，刷题人<i class="rays"></i></h1><div class="sub">${dateLabel}<span class="sep"></span>正在加载打卡数据…</div></div><button class="primary" disabled>${icon('plus',21)}打卡</button></div>
+ <div class="grid" aria-busy="true" aria-label="正在加载">
+  <section class="card week"><div class="cardhead"><h2>${icon('cal',21)}打卡日历 <small>第 ${challengeDay()} 天</small></h2><span class="sk sk-pill"></span></div>
+   <div class="sk-rows">${Array.from({length:3},()=>`<div class="sk-row"><span class="sk-person"><span class="sk sk-av"></span><span class="sk sk-name"></span></span>${'<span class="sk sk-box"></span>'.repeat(7)}</div>`).join('')}</div>
+  </section>
+  <section class="card sk-camp"><h2>花园</h2><span class="sk sk-garden"></span><span class="sk sk-line"></span></section>
+  <section class="card heat"><h2>刷题贡献热力图</h2><span class="sk sk-year"></span></section>
+  <section class="card"><h2>小组排行榜</h2><div class="sk-list">${feedRow.repeat(3)}</div></section>
+  <section class="card feed"><div class="cardhead"><h2>${icon('pulse',21)}最近动态</h2><span class="sk sk-pill"></span></div>
+   <div class="sk-list">${feedRow.repeat(4)}</div>
+  </section>
+  <section class="card distribution"><div class="cardhead"><h2>${icon('pie',21)}难度分布</h2><span class="sk sk-pill"></span></div>
+   <div class="sk-donutrow"><span class="sk sk-donut"></span><div class="sk-legend">${legendRow.repeat(3)}</div></div>
+  </section>
+ </div>`
 }
 function overview(){
  const firstWeek=sample?-2:-Math.floor((challengeDay()-1)/7)
@@ -143,10 +190,138 @@ function streak(){
 function donut(items){
  const counts=Object.keys(levels).map(l=>items.filter(i=>i.difficulty===l).length),n=items.length
  const a=counts[0]/n*100,b=(counts[0]+counts[1])/n*100
- return `<div class="split"><div class="donut" style="background:${n?`conic-gradient(#65d3a3 0 ${a}%,#ffbd59 ${a}% ${b}%,#ff8278 ${b}% 100%)`:'#eee'}"><div><strong>${n}</strong><span>总题次</span></div></div><div class="legend">${Object.entries(levels).map(([l,label],i)=>`<div><i class="${l}"></i>${label}<b>${counts[i]}</b></div>`).join('')}</div></div>`
+ return `<div class="split"><div class="donut" style="background:${n?`conic-gradient(#65d3a3 0 ${a}%,#ffbd59 ${a}% ${b}%,#ff8278 ${b}% 100%)`:'var(--donut-empty)'}"><div><strong>${n}</strong><span>总题次</span></div></div><div class="legend">${Object.entries(levels).map(([l,label],i)=>`<div><i class="${l}"></i>${label}<b>${counts[i]}</b></div>`).join('')}</div></div>`
+}
+function heatmap(){
+ const home=page===0
+ if(home&&heatMember!==''&&!names[heatMember])heatMember=me>=0?String(me):''
+ const member=home?heatMember:statsMember
+ const team=member===''
+ const weeks=53
+ const firstMon=offset(monday(today),-(weeks-1)*7)
+ const items=records.filter(r=>r.day>=firstMon&&(team||r.member===+member))
+ const counts=new Map()
+ for(const r of items)counts.set(r.day,(counts.get(r.day)||0)+1)
+ const level=n=>n>=5?4:n>2?3:n
+ const state=sample?'示例数据':online?(team?'全队':'个人'):'我的记录'
+ const monthMarks=[]
+ for(let w=0,prevMonth=-1;w<weeks;w++){
+  const m=+offset(firstMon,w*7).slice(5,7)
+  if(m!==prevMonth){monthMarks.push([w,m]);prevMonth=m}
+ }
+ if(monthMarks.length>1&&monthMarks[1][0]<2)monthMarks.shift()
+ const monthLabel=new Map(monthMarks.map(([w,m])=>[w,`${m}月`]))
+ let months='',cells=''
+ for(let w=0;w<weeks;w++)months+=`<span>${monthLabel.get(w)||''}</span>`
+ for(let w=0;w<weeks;w++){
+  for(let i=0;i<7;i++){
+   const d=offset(firstMon,w*7+i)
+   if(d>today){
+    cells+='<span class="hm-cell void" aria-hidden="true"></span>'
+    continue
+   }
+   const n=counts.get(d)||0,notStarted=!sample&&d<startDay
+   const label=`${d===today?'今天 · ':''}${monthDay(d)} 周${weekday(d)} · ${notStarted?'尚未开始':n?n+' 题':'未打卡'}`
+   const cls=`hm-cell l${level(n)}${d===today?' today':''}${notStarted?' pre':''}`
+   cells+=n?`<button class="${cls}" data-day="${d}" data-tip="${esc(label)}" aria-label="${esc(label)}"></button>`:`<span class="${cls}" data-tip="${esc(label)}" aria-hidden="true"></span>`
+  }
+ }
+ const days=counts.size
+ const summary=`<strong>${items.length} 题 · ${days} 天</strong>`
+ const controls=home?`<div class="switches" role="group" aria-label="热力图范围">
+  ${switchButton('scope','team','团队',team)}
+  ${names.length?switchButton('scope','personal','个人',!team):''}
+ </div>`:memberSelect('statby',statsMember)
+ const selector=home&&!team?`<select id="heat-by" aria-label="查看个人热力图">${options(names,member)}</select>`:''
+ const dayLabels=['一','','三','','五','','日'].map(t=>`<span>${t}</span>`).join('')
+ return `<section class="card heat">
+ <div class="cardhead">${title(home?'刷题贡献热力图':'打卡热力图 <small>近一年</small>','cal')}${controls}</div>
+ ${selector}
+ <div class="hm-scroll"><div class="heatmap" role="group" aria-label="打卡热力图">
+  <span aria-hidden="true"></span><div class="hm-months" aria-hidden="true">${months}</div>
+  <div class="hm-days" aria-hidden="true">${dayLabels}</div><div class="hm-weeks">${cells}</div>
+ </div></div>
+ <div class="hm-foot"><span class="heat-summary">${state} · ${summary}</span><div class="hm-legend" aria-hidden="true"><span>少</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>多</span></div></div>
+ </section>`
 }
 
 const tagList=r=>r.tags.split(/[,，、]/).map(s=>s.trim()).filter(Boolean)
+const statsItems=()=>records.filter(r=>!statsMember||r.member===+statsMember)
+function problemGroups(items){
+ const map=new Map()
+ for(const r of items){
+  let g=map.get(r.number)
+  if(!g){g={number:r.number,recs:[],members:new Set()};map.set(r.number,g)}
+  g.recs.push(r);g.members.add(r.member)
+ }
+ return [...map.values()].sort((a,b)=>a.number-b.number)
+}
+function tagData(items){
+ const map=new Map()
+ for(const r of items)for(const t of new Set(tagList(r))){
+  if(!map.has(t))map.set(t,new Set())
+  map.get(t).add(r.number)
+ }
+ return [...map].sort((a,b)=>b[1].size-a[1].size||a[0].localeCompare(b[0],'zh-CN'))
+}
+function tagTabsHTML(tags,total){
+ return `<button class="tagtab${problemTag?'':' active'}" data-tag="" aria-pressed="${!problemTag}">全部 <b>${total}</b></button>`+
+ tags.map(([t,set])=>`<button class="tagtab${problemTag===t?' active':''}" data-tag="${esc(t)}" aria-pressed="${problemTag===t}">${esc(t)} <b>${set.size}</b></button>`).join('')
+}
+function problemRowsHTML(groups){
+ const list=problemTag?groups.filter(g=>g.recs.some(r=>tagList(r).includes(problemTag))):groups
+ if(!list.length)return `<div class="empty">${records.length?'没有符合条件的题目':'还没有打卡记录'}</div>`
+ const head='<div class="problem-head"><span>题号</span><span>题目名称</span><span>难度</span><span>完成成员</span><span></span></div>'
+ return head+list.map(g=>{
+  const latest=g.recs.reduce((a,b)=>a.day>=b.day?a:b)
+  const members=[...g.members].sort((a,b)=>a-b)
+  const avs=members.slice(0,4).map(i=>avatar(i,24)).join('')+(members.length>4?`<b>+${members.length-4}</b>`:'')
+  const memberNames=members.map(i=>names[i]||'').filter(Boolean).join('、')
+  return `<button class="problem-row" data-problem="${g.number}" title="查看完成成员的心得">
+   <span class="pnum">#${g.number}</span>
+   <strong>${esc(latest.title)}</strong>
+   <em class="${latest.difficulty}">${levels[latest.difficulty]}</em>
+   <span class="pmembers">${avs}<span class="pnames">${esc(memberNames)}</span></span>
+   ${icon('right',15)}
+  </button>`
+ }).join('')
+}
+function problemCard(items=statsItems()){
+ const tags=tagData(items),groups=problemGroups(items)
+ if(problemTag&&!tags.some(([t])=>t===problemTag))problemTag=''
+ return `<section class="card problemcard"><div class="cardhead">${title('题型','chart')}<span class="dim">按题型查看题目与成员心得</span></div>
+ <div class="tagtabs" id="tagtabs">${tagTabsHTML(tags,groups.length)}</div>
+ <div class="problist" id="problist">${problemRowsHTML(groups)}</div></section>`
+}
+function renderProblems(){
+ const items=statsItems()
+ const tags=tagData(items),groups=problemGroups(items)
+ if(problemTag&&!tags.some(([t])=>t===problemTag))problemTag=''
+ const tabs=$('#tagtabs'),list=$('#problist')
+ if(tabs)tabs.innerHTML=tagTabsHTML(tags,groups.length)
+ if(list)list.innerHTML=problemRowsHTML(groups)
+}
+function problemDetail(number){
+ const n=+number
+ const items=statsItems().filter(r=>r.number===n)
+ if(!items.length)return
+ const latest=items.reduce((a,b)=>a.day>=b.day?a:b)
+ const byMember=new Map()
+ for(const r of items){
+  if(!byMember.has(r.member))byMember.set(r.member,[])
+  byMember.get(r.member).push(r)
+ }
+ const members=[...byMember.keys()].sort((a,b)=>a-b)
+ const tags=[...new Set(items.flatMap(r=>tagList(r)))]
+ const notes=members.map(m=>{
+  const recs=byMember.get(m).sort((a,b)=>b.day.localeCompare(a.day))
+  return `<article class="note-card"><div class="who">${avatar(m,30)}${esc(names[m]||'')}</div>${recs.map(r=>`<div class="note-date">${r.day}${r.minutes?` · ${r.minutes} 分钟`:''}</div><pre>${esc(r.note||'未填写题解')}</pre>`).join('')}</article>`
+ }).join('')
+ const body=`<div class="problem-tags"><em class="${latest.difficulty}">${levels[latest.difficulty]}</em>${tags.map(t=>`<span class="ptag">${esc(t)}</span>`).join('')}<span class="dim">${members.length} 人完成</span></div>
+ <div class="problem-notes">${notes}</div>
+ <div class="actions"><button class="primary" data-dismiss>关闭</button></div>`
+ openDialog(`${latest.number}. ${latest.title}`,body)
+}
 function list(items){
  if(!items.length){
   if(records.length||sample)return '<div class="empty">没有符合条件的记录</div>'
@@ -172,16 +347,19 @@ function historyView(){
  return `<section class="card"><div class="filters"><label>${icon('search')}<input id="q" value="${esc(query)}" placeholder="搜索题号、题名、标签或题解"></label>${memberSelect('by',filterMember)}<select id="level" aria-label="难度"><option value="">全部难度</option>${options(levels,filterLevel)}</select><button id="export">${icon('download',17)}导出 Markdown</button></div><div id="results">${list(filtered())}</div></section>`
 }
 function stats(){
- const items=records.filter(r=>!statsMember||r.member===+statsMember)
+ const items=statsItems()
  const tags=new Map()
- for(const r of items)for(const tag of new Set(tagList(r)))tags.set(tag,(tags.get(tag)||0)+1)
+ for(const row of items)for(const tag of new Set(tagList(row)))tags.set(tag,(tags.get(tag)||0)+1)
  const sorted=[...tags].sort((a,b)=>b[1]-a[1]).slice(0,8)
  return `<div class="grid"><section class="card"><div class="cardhead">${title('成员统计','people')}</div>
  <div class="table"><table><thead><tr><th>成员</th><th>打卡天数</th><th>连续天数</th><th>题次</th><th>用时（分）</th></tr></thead><tbody>${names.map((n,i)=>{
  const mine=records.filter(r=>r.member===i)
  return `<tr><td><button data-filter="${i}">${avatar(i,32)}${n}</button></td><td>${new Set(mine.map(r=>r.day)).size}</td><td>${runs(i)[0]}</td><td>${mine.length}</td><td>${mine.reduce((sum,r)=>sum+r.minutes,0)}</td></tr>`
  }).join('')}</tbody></table></div></section>${streak()}
- <section class="card"><div class="cardhead">${title('常练标签','chart')}${memberSelect('statby',statsMember)}</div>${sorted.map(([t,n])=>`<div class="rank"><span>${esc(t)}</span><div><i style="width:${100*n/sorted[0][1]}%"></i></div><b>${n}</b></div>`).join('')||'<p>还没添加标签</p>'}</section>
+ ${heatmap()}
+ ${problemCard(items)}
+ <section class="card"><div class="cardhead">${title('常练标签','chart')}</div>
+ ${sorted.map(([t,n])=>`<div class="rank"><span>${esc(t)}</span><div><i style="width:${100*n/sorted[0][1]}%"></i></div><b>${n}</b></div>`).join('')||'<p>还没添加标签</p>'}</section>
  <section class="card"><div class="cardhead">${title('难度分布','pie')}<span class="dim">${names[statsMember]||(online||sample?'全队累计':'我的累计')}</span></div>${donut(items)}</section></div>`
 }
 function openDialog(heading,body){
@@ -190,6 +368,7 @@ function openDialog(heading,body){
  modal.scrollTop=0
 }
 function edit(day,row){
+ if(online&&!authReady){notify('正在同步账号信息，请稍候');return}
  if(guest)return login()
  if(sample)return
  const currentDay=todayHK()
@@ -270,33 +449,40 @@ function download(rows){
 function team(){
  const body=sample?'示例成员及数据只用于演示。':online?'成员的打卡记录和题解公开可见。':'记录保存在这个浏览器中。清除网站数据会丢失记录，可在刷题记录中导出 Markdown。'
  const members=names.map((n,i)=>`<button data-filter="${i}">${avatar(i,30)}${esc(n)}</button>`).join('')
- const logout=online&&!guest?'<p><button class="outline" id="logout">退出 GitHub 登录</button></p>':''
+ const logout=online&&authReady&&!guest?'<p><button class="outline" id="logout">退出 GitHub 登录</button></p>':''
  openDialog(sample?'示例成员':online?'社区成员':'本机存储',`<p>${body}</p><div class="crewlist">${members}</div>${logout}`)
 }
 document.addEventListener('click',async e=>{
+ hideTip()
  const btn=e.target.closest('button')
 
  if(!btn||btn.disabled)return
+ if(!snapshot&&btn.id!=='theme'&&btn.id!=='retry')return
  const d=btn.dataset
  if('page' in d){page=+d.page;reset();render();scrollTo(0,0)}
- if(btn.id==='user'){if(guest)await login();else team()}
- if(btn.id==='logout'){await client.auth.signOut({scope:'local'});location.reload()}
+ if(btn.id==='user'){if(guest||me<0)await login();else team()}
+ if(btn.id==='logout'){clearCache();await client.auth.signOut({scope:'local'});location.reload()}
  if(btn.id==='team')team()
+ if(btn.id==='theme')toggleTheme()
  if(btn.id==='sample'||'return' in d)toggleExample()
  if('filter' in d){modal.close();page=1;reset();filterMember=d.filter;render()}
  if('shift' in d){period+=+d.shift;render()}
  if('metric' in d){rankMetric=d.metric;renderLeaderboard()}
  if('scope' in d){heatMember=d.scope==='team'?'':String(me>=0?me:0);renderHeatmap()}
- if('heatDay' in d){
- const items=records.filter(r=>r.day===d.heatDay&&(heatMember===''||r.member===+heatMember))
- openDialog(d.heatDay+' · '+items.length+' 题',list(items))
- }
  if('add' in d)edit(d.add)
  if('cell' in d){
  const [m,date]=d.cell.split('|')
  const items=records.filter(r=>r.day===date&&r.member===+m)
  openDialog(names[m]+' · '+date,list(items)+(!sample&&+m===me&&date===todayHK()?`<div class="actions"><button data-add="${date}" class="primary">再记一题</button></div>`:''))
  }
+ if('day' in d){
+  const member=page===0?heatMember:statsMember
+  const items=records.filter(r=>r.day===d.day&&(member===''||r.member===+member))
+  const extra=!sample&&me>=0&&d.day===todayHK()&&(member===''||+member===me)?`<div class="actions"><button data-add="${d.day}" class="primary">再记一题</button></div>`:''
+  openDialog(`${monthDay(d.day)} 周${weekday(d.day)} · ${items.length} 题`,`${list(items)}${extra}`)
+ }
+ if('tag' in d){problemTag=d.tag;renderProblems()}
+ if('problem' in d)problemDetail(d.problem)
  if('id' in d)detail(records.find(r=>r.id===+d.id))
  if('dismiss' in d)dismissDialog()
  if(btn.id==='export')download(filtered())
@@ -308,16 +494,187 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  if(e.target.id==='by'){filterMember=e.target.value;$('#results').innerHTML=list(filtered())}
  if(e.target.id==='level'){filterLevel=e.target.value;$('#results').innerHTML=list(filtered())}
- if(e.target.id==='statby'){statsMember=e.target.value;render()}
+ if(e.target.id==='statby'){statsMember=e.target.value;problemTag='';render()}
  if(e.target.id==='heat-by'){heatMember=e.target.value;renderHeatmap()}
 })
+const tip=$('#tip')
+const hideTip=()=>tip.classList.remove('on')
+function showTip(el){
+ const r=el.getBoundingClientRect()
+ tip.textContent=el.dataset.tip
+ tip.classList.add('on')
+ const t=tip.getBoundingClientRect()
+ tip.style.left=Math.max(8,Math.min(r.left+r.width/2-t.width/2,innerWidth-t.width-8))+'px'
+ const above=r.top-t.height-8
+ tip.style.top=(above>=8?above:r.bottom+8)+'px'
+}
+const tipTarget=e=>{
+ const el=e.target.closest?.('[data-tip]')
+ return el&&el.closest('.heatmap')?el:null
+}
+document.addEventListener('pointerover',e=>{const el=tipTarget(e);if(el)showTip(el)})
+document.addEventListener('pointerout',e=>{if(tipTarget(e))hideTip()})
+document.addEventListener('focusin',e=>{const el=tipTarget(e);if(el)showTip(el)})
+document.addEventListener('focusout',e=>{if(tipTarget(e))hideTip()})
+document.addEventListener('scroll',hideTip,true)
+addEventListener('resize',hideTip)
+const darkQuery=matchMedia('(prefers-color-scheme: dark)')
+const reduceMotionQuery=matchMedia('(prefers-reduced-motion: reduce)')
+const themeMeta=document.querySelector('meta[name="color-scheme"]')
+const snowCanvas=$('#snow')
+function storedScheme(){try{const s=localStorage.getItem('codecrew-theme');return s==='light'||s==='dark'?s:null}catch{return null}}
+let themeOverride=storedScheme()
+const resolvedScheme=()=>themeOverride||(darkQuery.matches?'dark':'light')
+let snowFrame=0,snowLast=0,snowW=0,snowH=0,snowFlakes=[]
+const snowPointer={x:0,y:0,vx:0,vy:0,t:0,active:false}
+function trackSnowPointer(e){
+ const now=performance.now()
+ if(snowPointer.active&&snowPointer.t){
+  const dt=Math.max(8,now-snowPointer.t)/1000
+  const vx=Math.max(-1500,Math.min(1500,(e.clientX-snowPointer.x)/dt))
+  const vy=Math.max(-1500,Math.min(1500,(e.clientY-snowPointer.y)/dt))
+  snowPointer.vx=snowPointer.vx*.4+vx*.6
+  snowPointer.vy=snowPointer.vy*.4+vy*.6
+ }
+ snowPointer.x=e.clientX;snowPointer.y=e.clientY;snowPointer.t=now;snowPointer.active=true
+}
+addEventListener('pointermove',trackSnowPointer,{passive:true})
+addEventListener('pointerdown',trackSnowPointer,{passive:true})
+addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')snowPointer.active=false},{passive:true})
+addEventListener('pointercancel',()=>{snowPointer.active=false})
+addEventListener('blur',()=>{snowPointer.active=false})
+document.documentElement.addEventListener('pointerleave',()=>{snowPointer.active=false})
+function makeFlake(initial){
+ return {x:Math.random()*snowW,y:initial?Math.random()*snowH:-8-Math.random()*24,r:.8+Math.random()*2.1,vy:26+Math.random()*46,vx:-8+Math.random()*16,ix:0,iy:0,drift:Math.random()*Math.PI*2,driftSpeed:.4+Math.random()*1.1,alpha:.35+Math.random()*.5}
+}
+function setupSnowCanvas(){
+ const dpr=Math.min(devicePixelRatio||1,2)
+ snowW=innerWidth;snowH=innerHeight
+ snowCanvas.width=Math.round(snowW*dpr);snowCanvas.height=Math.round(snowH*dpr)
+ const ctx=snowCanvas.getContext('2d')
+ ctx.setTransform(dpr,0,0,dpr,0,0)
+ const count=Math.max(30,Math.min(90,Math.round(snowW/18)))
+ snowFlakes=Array.from({length:count},()=>makeFlake(true))
+}
+function snowTick(now){
+ if(!snowFrame)return
+ snowFrame=requestAnimationFrame(snowTick)
+ const dt=snowLast?Math.min(.05,(now-snowLast)/1000):.016
+ snowLast=now
+ const ctx=snowCanvas.getContext('2d')
+ ctx.clearRect(0,0,snowW,snowH)
+ ctx.fillStyle='#eaf3ff'
+ const decay=Math.exp(-3.2*dt),R=120,R2=R*R
+ snowPointer.vx*=Math.exp(-6*dt)
+ snowPointer.vy*=Math.exp(-6*dt)
+ for(const f of snowFlakes){
+  f.ix*=decay
+  f.iy*=decay
+  if(snowPointer.active){
+   const dx=f.x-snowPointer.x,dy=f.y-snowPointer.y,d2=dx*dx+dy*dy
+   if(d2<R2){
+    const d=Math.sqrt(d2)||1,k=1-d/R
+    f.ix+=(dx/d*1900*k+snowPointer.vx*2.4*k)*dt
+    f.iy+=(dy/d*1900*k+snowPointer.vy*2.4*k)*dt
+    const sp=Math.hypot(f.ix,f.iy)
+    if(sp>650){f.ix*=650/sp;f.iy*=650/sp}
+   }
+  }
+  f.drift+=f.driftSpeed*dt
+  f.x+=(f.vx+Math.sin(f.drift)*14+f.ix)*dt
+  f.y+=(f.vy+f.iy)*dt
+  if(f.y>snowH+8||f.x<-12||f.x>snowW+12){Object.assign(f,makeFlake(false));f.y=-8}
+  ctx.globalAlpha=f.alpha
+  ctx.beginPath()
+  ctx.arc(f.x,f.y,f.r,0,Math.PI*2)
+  ctx.fill()
+ }
+ ctx.globalAlpha=1
+}
+function resizeSnow(){
+ if(!snowFrame)return
+ const oldW=snowW||1,oldH=snowH||1,dpr=Math.min(devicePixelRatio||1,2)
+ snowW=innerWidth;snowH=innerHeight
+ snowCanvas.width=Math.round(snowW*dpr);snowCanvas.height=Math.round(snowH*dpr)
+ snowCanvas.getContext('2d').setTransform(dpr,0,0,dpr,0,0)
+ for(const f of snowFlakes){f.x*=snowW/oldW;f.y*=snowH/oldH}
+}
+function stopSnow(){
+ if(snowFrame){cancelAnimationFrame(snowFrame);snowFrame=0}
+ snowLast=0
+ if(snowCanvas){
+  const ctx=snowCanvas.getContext('2d')
+  ctx.setTransform(1,0,0,1,0,0)
+  ctx.clearRect(0,0,snowCanvas.width,snowCanvas.height)
+ }
+}
+function syncSnow(){
+ if(!snowCanvas)return
+ snowPointer.active=false
+ snowPointer.vx=snowPointer.vy=0
+ const on=resolvedScheme()==='dark'&&!reduceMotionQuery.matches&&!$('.new-year')
+ if(on){
+  if(!snowFrame){
+   setupSnowCanvas()
+   snowCanvas.style.display='block'
+   snowLast=0
+   addEventListener('resize',resizeSnow)
+   snowFrame=requestAnimationFrame(snowTick)
+  }
+ }else{
+  stopSnow()
+  snowCanvas.style.display='none'
+  removeEventListener('resize',resizeSnow)
+ }
+}
+function applyTheme(){
+ const dark=resolvedScheme()==='dark'
+ if(themeMeta)themeMeta.content=themeOverride||'light dark'
+ const btn=$('#theme')
+ if(btn){
+  const label=dark?'切换到白天模式':'切换到夜晚模式'
+  btn.innerHTML=icon(dark?'sun':'moon',21)
+  btn.title=label
+  btn.setAttribute('aria-label',label)
+ }
+ const meta=document.querySelector('meta[name="theme-color"]')
+ if(meta)meta.content=dark?'#0f1519':'#f8f9f4'
+ syncSnow()
+}
+function toggleTheme(){
+ const target=resolvedScheme()==='dark'?'light':'dark'
+ themeOverride=((target==='dark')===darkQuery.matches)?null:target
+ try{
+  if(themeOverride)localStorage.setItem('codecrew-theme',themeOverride)
+  else localStorage.removeItem('codecrew-theme')
+ }catch{}
+ applyTheme()
+}
+darkQuery.addEventListener('change',applyTheme)
+reduceMotionQuery.addEventListener('change',applyTheme)
+addEventListener('storage',e=>{
+ if(e.key==='codecrew-theme'){themeOverride=storedScheme();applyTheme()}
+})
+const cachedData=online?readCache():null
+if(cachedData){apply(cachedData);render()}else renderShell()
+applyTheme()
 async function boot(){
  try{
  await authenticate()
- apply(await request())
+ const data=await request()
+ authReady=true
+ apply(data)
  render()
  promptGardener()
- }catch(e){$('#main').innerHTML=`<section class="card"><p>${esc(e.message)}</p><button class="primary" id="retry">重新连接</button></section>`;return}
+ }catch(e){
+ if(snapshot){
+  render()
+  notify('暂时无法同步，已显示上次缓存数据')
+ }else{
+  $('#main').innerHTML=`<section class="card"><p>${esc(e.message)}</p><button class="primary" id="retry">重新连接</button></section>`
+  return
+ }
+ }
  let night=gardenIsNight()
  function checkDay(){
   const nowNight=gardenIsNight()
@@ -333,8 +690,10 @@ async function boot(){
  if(document.hidden||modal.open||busy||$('#q')===document.activeElement)return
  try{
  const beforeSync=snapshot
+ if(online&&!authReady)await authenticate()
  const data=await request()
  if(modal.open||busy||snapshot!==beforeSync)return
+ authReady=true
  if(today!==todayHK()||JSON.stringify(snapshot)!==JSON.stringify(data)){
  today=todayHK();apply(data)
  render()

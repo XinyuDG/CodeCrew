@@ -6,8 +6,8 @@ nav{gap:26px}
  display:flex;align-items:center;justify-content:space-between;gap:10px
 }
 .plot-heading{padding:17px 21px;font-weight:700;font-size:17px}
-.plot-heading button{margin-left:auto;font-size:13px;color:#496b36}
-.garden-streak{font-size:13px;color:#775328;font-weight:600;gap:6px}
+.plot-heading button{margin-left:auto;font-size:13px;color:light-dark(#496b36,#bbde99)}
+.garden-streak{font-size:13px;color:light-dark(#775328,#f2cc91);font-weight:600;gap:6px}
 .garden-streak svg{width:15px;height:19px}
 .plot-art{position:relative;isolation:isolate;display:flex;justify-content:center;align-items:end}
 .plot-art{flex:1;min-height:0}
@@ -52,24 +52,24 @@ nav{gap:26px}
 .touched .plant-art:not(.mimosa) .touch-motion{animation:bounce .85s ease-out}
 .touched .mimosa .leaflets{animation:shy 1.55s ease-in-out}
 .plot-info{padding:13px 21px 17px}
-.plot-info.vacant{min-height:84px;font-size:13px;color:#52634b}
+.plot-info.vacant{min-height:84px;font-size:13px;color:light-dark(#52634b,#c1d4ba)}
 .vacant .outline,.vacant .primary{padding:9px 12px;font-size:13px;white-space:nowrap;text-decoration:none;color:var(--ink)}
 .plot-title strong,.harvest strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plot-title strong{font-size:16px}
 .plot-title span{flex-shrink:0;font-size:12px;font-weight:600;color:#44712c;background:#edf7e5;border-radius:6px;padding:3px 8px}
 .growth-line{margin:6px 0}
 .growth-line strong{font-size:12px;white-space:nowrap}
-.growth-line progress{appearance:none;border:0;flex:1;width:100%;height:8px;background:#edf1e8;border-radius:5px;overflow:hidden}
-.growth-line progress::-webkit-progress-bar{background:#edf1e8}
+.growth-line progress{appearance:none;border:0;flex:1;width:100%;height:8px;background:light-dark(#edf1e8,#35433d);border-radius:5px;overflow:hidden}
+.growth-line progress::-webkit-progress-bar{background:light-dark(#edf1e8,#35433d)}
 .growth-line progress::-webkit-progress-value{background:#83c84e;border-radius:5px}
 .growth-line progress::-moz-progress-bar{background:#83c84e;border-radius:5px}
-.plant-status{color:#51684b;font-size:13px}
-.thirsty{color:#a94a1a}
+.plant-status{color:light-dark(#51684b,#b6d5b1);font-size:13px}
+.thirsty{color:light-dark(#a94a1a,#ffbd89)}
 .plant-label{position:absolute;top:5%;left:50%;transform:translateX(-50%);padding:2px 7px;background:#fff1c8;color:#854212;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap}
 .plant-label.dead{background:#f5dfd9;color:#842b24}
 .plant-status:has(button){display:flex;align-items:center;justify-content:space-between}
 .plant-status .outline{padding:4px 10px;font-size:13px}
-.harvest{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;border-radius:12px;background:#f7f8f5}
+.harvest{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;border-radius:12px;background:light-dark(#f7f8f5,#223036)}
 .harvests{display:flex;flex-wrap:wrap;gap:14px;margin-top:20px}
 .harvest{width:146px;padding:12px}
 .harvest strong{max-width:100%}
@@ -79,8 +79,8 @@ nav{gap:26px}
 .plant-details p{margin:8px 0}
 .rules p{margin:12px 0}
 .seed-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
-.seed{position:relative;text-align:center;cursor:pointer;padding:10px 2px;border:2px solid transparent;border-radius:13px;background:#f5f6f2}
-.seed:has(input:checked){background:var(--tint);border-color:#324f2b}
+.seed{position:relative;text-align:center;cursor:pointer;padding:10px 2px;border:2px solid transparent;border-radius:13px;background:light-dark(#f5f6f2,#27343b)}
+.seed:has(input:checked){background:var(--tint);color:#243823;border-color:#324f2b}
 .seed:has(input:focus-visible){outline:2px solid #6bb243;outline-offset:2px}
 .seed input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .seed-kernel{display:block;margin:9px auto 12px;width:21px;height:28px;transform:rotate(30deg);background:#bc8050;border:2px solid #71492b;border-radius:72% 22% 75% 35%;box-shadow:inset 4px 0 #efb977}

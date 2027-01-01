@@ -4,28 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f8f9f5">
+<meta name="color-scheme" content="light dark">
+<script>try{var s=localStorage.getItem('codecrew-theme');if(s==='light'||s==='dark')document.querySelector('meta[name="color-scheme"]').content=s}catch(e){}</script>
 <title>CodeCrew · LeetCode 打卡</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=legend">
-<link rel="stylesheet" href="garden.css?v=6">
+<link rel="stylesheet" href="style.css?v=crew1">
+<link rel="stylesheet" href="garden.css?v=crew2">
 <link rel="stylesheet" href="new-year.css?v=2">
 <script src="config.js?v=day1" defer></script>
 <script src="supabase.js" defer></script>
-<script src="cloud.js?v=garden2" defer></script>
-<script src="activity.js?v=legend" defer></script>
+<script src="cloud.js?v=crew1" defer></script>
+<script src="activity.js?v=crew1" defer></script>
 <script src="plants.js?v=6" defer></script>
-<script src="garden.js?v=6" defer></script>
-<script src="new-year.js" defer></script>
-<script src="app.js?v=new-year" defer></script>
+<script src="garden.js?v=crew1" defer></script>
+<script src="new-year.js?v=crew1" defer></script>
+<script src="app.js?v=crew1" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
 <button class="brand" data-page="0"><img src="mark.svg" alt="">CodeCrew</button>
 <nav></nav>
-<div class="tools"><button id="sample" class="sample"></button><button id="team" class="icon" title="成员" aria-label="成员"></button><div class="profile"><button id="user" aria-label="账号"></button></div></div>
+<div class="tools"><button id="sample" class="sample"></button><button id="team" class="icon" title="成员" aria-label="成员"></button><button id="theme" class="icon" title="切换到夜晚模式" aria-label="切换到夜晚模式"></button><div class="profile"><button id="user" aria-label="账号"></button></div></div>
 </div></header>
 <main class="wrap" id="main"></main>
 <dialog><div id="modal"></div></dialog>
 <div id="toast" role="status"></div>
+<div id="tip" role="tooltip"></div>
+<canvas id="snow" aria-hidden="true"></canvas>
 </body>
 </html>

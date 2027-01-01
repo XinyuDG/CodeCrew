@@ -156,6 +156,7 @@ function plantProgress(plant){
 
 function gardenEntry(){
  if(sample)return ''
+ if(snapshot.cached)return ''
  if(garden.unavailable){
   return isLoopback?'<a class="outline" href="?garden-preview=1">本机试种</a>':'<button class="outline" id="retry">重新连接</button>'
  }
@@ -170,7 +171,7 @@ function plantCard(){
  const header=`<div class="plot-heading"><span>花园</span>${collection}${streak}</div>`
  const scene=`<div class="plot-art">${gardenScene(plant)}<div class="pot-row">${gardenPots()}</div></div>`
  if(!plant){
-  const text=garden.unavailable?'云端花园暂不可用':guest?'登录后，种下第一颗种子':'每天刷一题，给植物浇水'
+  const text=snapshot.cached?'正在同步花园':garden.unavailable?'云端花园暂不可用':guest?'登录后，种下第一颗种子':'每天刷一题，给植物浇水'
   return `<section class="card plot">${header}${scene}
    <div class="plot-info vacant"><span>${text}</span>${gardenEntry()}</div></section>`
  }

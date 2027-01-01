@@ -6,6 +6,35 @@ const client=online?supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{
 }):null
 const startDay='2026-12-29'
 let uid=null,guest=false
+const cacheKey='codecrew-cache-v2'
+function readCache(){
+ try{
+  const raw=localStorage.getItem(cacheKey)
+  if(!raw)return null
+  const c=JSON.parse(raw)
+  if(!c||!Array.isArray(c.rows)||!Array.isArray(c.members))return null
+  return {rows:c.rows,members:c.members,identity:-1,plants:[],gardenUnavailable:true,cached:true}
+ }catch{return null}
+}
+function writeCache(data){
+ try{
+  const payload={rows:data.rows,members:data.members}
+  const prev=localStorage.getItem(cacheKey)
+  if(prev){
+   try{
+    const p=JSON.parse(prev)
+    if(p&&JSON.stringify({rows:p.rows,members:p.members})===JSON.stringify(payload))return
+   }catch{}
+  }
+  localStorage.setItem(cacheKey,JSON.stringify({...payload,savedAt:Date.now()}))
+ }catch{}
+}
+function clearCache(){
+ try{
+  localStorage.removeItem(cacheKey)
+  localStorage.removeItem('codecrew-cache-v1')
+ }catch{}
+}
 async function authenticate(){
  if(!online)return
  const {data,error}=await client.auth.getSession()
@@ -17,7 +46,10 @@ async function authenticate(){
   if(error)throw error
  }
  client.auth.onAuthStateChange((event,session)=>{
-   if((event==='SIGNED_OUT'&&uid)||(event==='SIGNED_IN'&&session?.user.id!==uid))location.reload()
+   if((event==='SIGNED_OUT'&&uid)||(event==='SIGNED_IN'&&session?.user.id!==uid)){
+    clearCache()
+    location.reload()
+   }
  })
 }
 async function login(){
@@ -70,13 +102,16 @@ async function request(item){
    checkResult(await mutation.eq('id',item.id).eq('owner',uid).eq('revision',item.revision).select('id'))
   }
  }
- const [all,garden]=await Promise.all([fetchRows('crew_records','id'),readGarden()])
- const profiles=await fetchRows('crew_profiles','joined')
+ const [all,profiles,garden]=await Promise.all([
+  fetchRows('crew_records','id'),fetchRows('crew_profiles','joined'),readGarden()
+ ])
  const ids=new Map(profiles.map((p,i)=>[p.id,i]))
  const rows=all.filter(r=>ids.has(r.owner)).map(r=>({...r,member:ids.get(r.owner)})).sort((a,b)=>b.day.localeCompare(a.day))
  const plants=garden.plants.filter(p=>ids.has(p.owner)).map(p=>({...p,member:ids.get(p.owner)}))
- return {rows,members:profiles.map(p=>p.handle),identity:ids.get(uid)??-1,plants,
+ const result={rows,members:profiles.map(p=>p.handle),identity:ids.get(uid)??-1,plants,
   invite:garden.invite,gardenUnavailable:garden.unavailable}
+ writeCache(result)
+ return result
 }
 
 async function readGarden(){

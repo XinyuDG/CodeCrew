@@ -23,6 +23,7 @@ function celebrateNewYear(day,data){
   <button aria-label="关闭新年祝福">×</button>`
  document.body.append(dialog)
  dialog.showModal()
+ syncSnow()
  const stop=matchMedia('(prefers-reduced-motion: reduce)').matches
   ?null:fireworks(dialog.querySelector('canvas'))
  const timer=setTimeout(()=>dialog.close(),5500)
@@ -31,6 +32,7 @@ function celebrateNewYear(day,data){
   clearTimeout(timer)
   stop?.()
   dialog.remove()
+  syncSnow()
   promptGardener()
  }
  return true
